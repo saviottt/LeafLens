@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Query
 
@@ -24,6 +25,7 @@ async def save_report(request: Request):
             raise HTTPException(status_code=400, detail=f"Missing field: {field}")
 
     analysis = body["analysis"]
+    safe_filename = Path(body["image_filename"]).name
     with get_db() as db:
         cursor = db.execute(
             """INSERT INTO reports
@@ -33,7 +35,7 @@ async def save_report(request: Request):
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 user.user_id,
-                body["image_filename"],
+                safe_filename,
                 body.get("crop_type", ""),
                 body.get("symptoms", ""),
                 body.get("language", "en"),
@@ -61,27 +63,24 @@ async def list_reports(
     """List the current user's reports with optional filters."""
     user = get_current_user(request)
 
-    query = "SELECT * FROM reports WHERE user_id = ?"
+    where_clause = "WHERE user_id = ?"
     params: list = [user.user_id]
 
     if search:
-        query += " AND (plant_name LIKE ? OR disease_name LIKE ?)"
+        where_clause += " AND (plant_name LIKE ? OR disease_name LIKE ? OR crop_type LIKE ?)"
         like = f"%{search}%"
-        params.extend([like, like])
+        params.extend([like, like, like])
 
     if crop:
-        query += " AND crop_type = ?"
+        where_clause += " AND LOWER(crop_type) = LOWER(?)"
         params.append(crop)
 
-    query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
-    params.extend([limit, offset])
+    query = f"SELECT * FROM reports {where_clause} ORDER BY created_at DESC LIMIT ? OFFSET ?"
+    count_query = f"SELECT COUNT(*) as cnt FROM reports {where_clause}"
 
     with get_db() as db:
-        rows = db.execute(query, params).fetchall()
-        total = db.execute(
-            "SELECT COUNT(*) as cnt FROM reports WHERE user_id = ?",
-            (user.user_id,),
-        ).fetchone()["cnt"]
+        rows = db.execute(query, [*params, limit, offset]).fetchall()
+        total = db.execute(count_query, params).fetchone()["cnt"]
 
     reports = []
     for row in rows:
@@ -121,7 +120,7 @@ async def dashboard_stats(request: Request):
         ).fetchone()["cnt"]
 
         healthy = db.execute(
-            "SELECT COUNT(*) as cnt FROM reports WHERE user_id = ? AND (disease_name = '' OR disease_name IS NULL)",
+            "SELECT COUNT(*) as cnt FROM reports WHERE user_id = ? AND is_plant_image = 1 AND (disease_name = '' OR disease_name IS NULL)",
             (user.user_id,),
         ).fetchone()["cnt"]
 

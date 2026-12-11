@@ -2,7 +2,13 @@
  * PlantCare AI — API communication layer
  * All backend requests go through this module.
  */
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = window.PLANTCARE_API_URL !== undefined
+  ? window.PLANTCARE_API_URL
+  : (window.location.port === '8080' && window.location.protocol && window.location.protocol.startsWith('http')
+      ? `${window.location.protocol}//${window.location.hostname || 'localhost'}:8000`
+      : (window.location.protocol && window.location.protocol.startsWith('http')
+          ? ''
+          : 'http://localhost:8000'));
 
 const api = {
   /**
@@ -39,7 +45,7 @@ const api = {
 
       return await response.json();
     } catch (err) {
-      if (err.name === 'TypeError' && err.message.includes('fetch')) {
+      if (err instanceof TypeError) {
         throw new Error('Cannot connect to the server. Please ensure the backend is running.');
       }
       throw err;

@@ -145,8 +145,9 @@ function initUpload() {
 function handleFileSelect(file) {
   if (!file) return;
 
-  // Validate type
-  if (!ALLOWED_TYPES.includes(file.type)) {
+  // Validate type (allow known extension fallback if browser omits MIME type)
+  const validExt = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+  if (!ALLOWED_TYPES.includes(file.type) && !(file.type === '' && validExt)) {
     showToast('Invalid format. Please upload a JPEG, PNG, or WebP image.', 'error');
     return;
   }

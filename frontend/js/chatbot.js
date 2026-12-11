@@ -233,6 +233,9 @@
     const location = locInput ? locInput.value.trim() : '';
     const crop = cropInput ? cropInput.value.trim() : '';
 
+    // Capture prior turns before appending current message (backend appends current message)
+    const priorHistory = chatHistory.slice(-6);
+
     // Append user message to UI
     appendMessage('user', text);
     chatHistory.push({ role: 'user', text });
@@ -246,7 +249,7 @@
         location: location || undefined,
         crop: crop || undefined,
         timeframe: currentTimeframe,
-        history: chatHistory.slice(-6),
+        history: priorHistory,
       });
 
       removeTypingIndicator(typingId);
@@ -332,12 +335,17 @@
     html = html.replace(/^## (.*$)/gim, '<h3>$1</h3>');
     html = html.replace(/^# (.*$)/gim, '<h3>$1</h3>');
 
+    // Bullet Lists (run before inline italics so '* item' isn't confused with '*italic*')
+    html = html.replace(/^\s*[\-\*]\s+(.*)$/gim, '<li>$1</li>');
+    html = html.replace(/(<li>[\s\S]*?<\/li>)/gm, '<ul>$1</ul>');
+    html = html.replace(/<\/ul>\s*<ul>/g, '');
+
     // Bold & Italics
     html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    html = html.replace(/(^|[^*])\*(\S(?:[^*\n]*?\S)?)\*(?!\*)/g, '$1<em>$2</em>');
 
-    // Blockquotes
-    html = html.replace(/^\> (.*$)/gim, '<blockquote>$1</blockquote>');
+    // Blockquotes (escaped '>' is '&gt;')
+    html = html.replace(/^&gt;\s?(.*)$/gim, '<blockquote>$1</blockquote>');
 
     // Horizontal Rules
     html = html.replace(/^---$/gim, '<hr style="border:none; border-top:1px solid #e1e8e4; margin:10px 0;">');
@@ -380,12 +388,6 @@
     }
 
     html = outputLines.join('\n');
-
-    // Bullet Lists
-    html = html.replace(/^\s*[\-\*]\s+(.*)$/gim, '<li>$1</li>');
-    html = html.replace(/(<li>[\s\S]*?<\/li>)/gm, '<ul>$1</ul>');
-    // Clean nested duplicate UL tags
-    html = html.replace(/<\/ul>\s*<ul>/g, '');
 
     // Paragraphs
     html = html.split(/\n{2,}/).map(para => {

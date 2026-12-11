@@ -113,6 +113,7 @@ async def analyze(
     # Auto-save report if user is logged in
     user = get_optional_user(request)
     report_id = None
+    saved_crop = crop or result.get("plant_name", "")
     if user:
         with get_db() as db:
             cursor = db.execute(
@@ -124,7 +125,7 @@ async def analyze(
                 (
                     user.user_id,
                     safe_filename,
-                    crop,
+                    saved_crop,
                     symptoms,
                     language,
                     json.dumps(result),

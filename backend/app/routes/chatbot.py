@@ -6,6 +6,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+from app.config import GEMINI_MODEL
 from app.services.chatbot_service import get_crop_profitability_advice
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ async def chat_crop_profitability(payload: ChatMessageRequest):
             reply=result.get("reply", "No advice generated. Please try again."),
             crop=result.get("crop"),
             timeframe=result.get("timeframe"),
-            model=result.get("model", "gemini-3.8-flash"),
+            model=result.get("model", GEMINI_MODEL),
         )
     except Exception as exc:
         logger.error("Chatbot router error: %s", exc)
