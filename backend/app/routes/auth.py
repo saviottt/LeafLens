@@ -109,11 +109,12 @@ async def register(data: RegisterRequest, response: Response):
 
 @router.post("/login")
 async def login(data: LoginRequest, response: Response):
-    """Log in with username and password."""
+    """Log in with username or email and password."""
+    identifier = data.username.strip()
     with get_db() as db:
         row = db.execute(
-            "SELECT id, username, email, full_name, password_hash FROM users WHERE username = ?",
-            (data.username,),
+            "SELECT id, username, email, full_name, password_hash FROM users WHERE username = ? OR LOWER(email) = LOWER(?)",
+            (identifier, identifier),
         ).fetchone()
 
     if not row or not _verify_password(data.password, row["password_hash"]):

@@ -45,7 +45,9 @@ function initAnalysis() {
 
     const crop = cropSelect ? cropSelect.value : '';
     const symptoms = symptomsInput ? symptomsInput.value.trim() : '';
-    const language = activeLangPill ? activeLangPill.dataset.lang : (window.currentLang || 'en');
+    const language = activeLangPill
+      ? activeLangPill.dataset.lang
+      : (typeof currentLang !== 'undefined' ? currentLang : 'en');
 
     const formData = new FormData();
     formData.append('image', file);
@@ -107,6 +109,10 @@ function renderInPageResults(data, originalFile) {
   const container = document.getElementById('results-card');
   if (!container) return;
 
+  const esc = typeof escapeHtml === 'function'
+    ? escapeHtml
+    : (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   const analysis = data.analysis || {};
   const imageFilename = data.image_filename;
   const imageUrl = imageFilename ? api.imageUrl(imageFilename) : '';
@@ -114,7 +120,7 @@ function renderInPageResults(data, originalFile) {
   const isPlant = analysis.is_plant_image !== false;
   const isHealthy = (analysis.health_status || '').toLowerCase().includes('healthy');
   const isInconclusive = (analysis.health_status || '').toLowerCase().includes('inconclusive');
-  const confidence = Math.round((analysis.confidence || 0) * 100);
+  const confidence = Math.max(0, Math.min(100, Math.round((analysis.confidence || 0) * 100)));
 
   // Confidence styling
   let confColor = '#16a34a';
@@ -123,7 +129,7 @@ function renderInPageResults(data, originalFile) {
 
   // Severity styling
   const sev = (analysis.severity || '').toLowerCase();
-  let sevBadge = `<span class="result-badge badge-info">${analysis.severity || 'Mild'}</span>`;
+  let sevBadge = `<span class="result-badge badge-info">${esc(analysis.severity || 'Mild')}</span>`;
   if (sev.includes('severe')) {
     sevBadge = `<span class="result-badge badge-danger">High Severity</span>`;
   } else if (sev.includes('moderate')) {
@@ -148,7 +154,7 @@ function renderInPageResults(data, originalFile) {
           Not Recognized as a Plant
         </h3>
         <p style="color: #526273; max-width: 580px; margin: 0 auto 1.5rem; font-size: 1rem;">
-          ${analysis.explanation || 'The uploaded photograph does not appear to show a plant, crop, or leaf clearly.'}
+          ${esc(analysis.explanation || 'The uploaded photograph does not appear to show a plant, crop, or leaf clearly.')}
         </p>
         <div style="background: #fff; border: 1px solid #fed7d7; border-radius: 12px; padding: 16px; max-width: 500px; margin: 0 auto 1.5rem; text-align: left;">
           <p style="font-weight: 700; color: #123D2A; margin-bottom: 8px;">Tips for accurate detection:</p>
@@ -164,35 +170,42 @@ function renderInPageResults(data, originalFile) {
     return;
   }
 
-  // Treatment recommendations
+  // Treatment & recommended actions (supports both recommended_actions and legacy treatment object)
+  const recommendedActions = Array.isArray(analysis.recommended_actions)
+    ? analysis.recommended_actions
+    : (analysis.recommended_actions ? [analysis.recommended_actions] : []);
   const treatment = analysis.treatment || {};
   const organicList = Array.isArray(treatment.organic) ? treatment.organic : (treatment.organic ? [treatment.organic] : []);
   const chemicalList = Array.isArray(treatment.chemical) ? treatment.chemical : (treatment.chemical ? [treatment.chemical] : []);
-  const preventionList = Array.isArray(analysis.prevention) ? analysis.prevention : (analysis.prevention ? [analysis.prevention] : []);
+  const preventionList = Array.isArray(analysis.prevention_tips)
+    ? analysis.prevention_tips
+    : (Array.isArray(analysis.prevention) ? analysis.prevention : (analysis.prevention ? [analysis.prevention] : []));
+  const symptomsList = Array.isArray(analysis.symptoms_observed) ? analysis.symptoms_observed : [];
+  const causesList = Array.isArray(analysis.possible_causes) ? analysis.possible_causes : [];
 
   container.innerHTML = `
     <!-- Top Result Banner -->
     <div style="display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid #E1E8E4; padding-bottom: 24px;">
       ${previewSrc ? `
         <div style="width: 140px; height: 140px; border-radius: 16px; overflow: hidden; border: 2px solid #E1E8E4; flex-shrink: 0; background: #000;">
-          <img src="${previewSrc}" alt="${analysis.plant_name || 'Analyzed plant'}" style="width: 100%; height: 100%; object-fit: cover;">
+          <img src="${esc(previewSrc)}" alt="${esc(analysis.plant_name || 'Analyzed plant')}" style="width: 100%; height: 100%; object-fit: cover;">
         </div>
       ` : ''}
       <div style="flex: 1; min-width: 260px;">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
           <span class="result-badge ${isHealthy ? 'badge-healthy' : 'badge-danger'}">
-            ${analysis.health_status || (isHealthy ? 'Healthy Plant' : 'Disease Detected')}
+            ${esc(analysis.health_status || (isHealthy ? 'Healthy Plant' : 'Disease Detected'))}
           </span>
           ${sevBadge}
-          ${analysis.plant_part ? `<span class="result-badge badge-info">${analysis.plant_part}</span>` : ''}
+          ${analysis.plant_part ? `<span class="result-badge badge-info">${esc(analysis.plant_part)}</span>` : ''}
         </div>
 
         <h2 style="font-family: var(--font-display); font-size: clamp(1.6rem, 2.4vw, 2.1rem); font-weight: 800; color: #123D2A; margin: 0 0 6px;">
-          ${analysis.disease_name || (isHealthy ? 'Healthy Foliage' : 'Botanical Condition')}
+          ${esc(analysis.disease_name || (isHealthy ? 'Healthy Foliage' : 'Botanical Condition'))}
         </h2>
 
         <p style="font-size: 1.05rem; color: #526273; font-weight: 500; margin: 0 0 14px;">
-          Identified Crop: <strong style="color: #168345;">${analysis.plant_name || data.crop || 'Plant'}</strong>
+          Identified Crop: <strong style="color: #168345;">${esc(analysis.plant_name || data.crop || 'Plant')}</strong>
         </p>
 
         <!-- Confidence Indicator -->
@@ -204,11 +217,14 @@ function renderInPageResults(data, originalFile) {
           <div style="height: 8px; background: #e5e7eb; border-radius: 9999px; overflow: hidden;">
             <div style="width: ${confidence}%; height: 100%; background: ${confColor}; border-radius: 9999px; transition: width 0.6s ease;"></div>
           </div>
-          ${analysis.confidence_explanation ? `<p style="font-size: 0.78rem; color: #6b7280; margin-top: 4px;">${analysis.confidence_explanation}</p>` : ''}
+          ${analysis.confidence_explanation ? `<p style="font-size: 0.78rem; color: #6b7280; margin-top: 4px;">${esc(analysis.confidence_explanation)}</p>` : ''}
         </div>
       </div>
 
-      <div style="display: flex; gap: 10px; align-items: center;">
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <a href="results.html" class="btn btn-outline">
+          <span>Full Report</span>
+        </a>
         <button type="button" class="btn btn-outline" onclick="window.print()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           <span>Print</span>
@@ -224,7 +240,7 @@ function renderInPageResults(data, originalFile) {
     ${isInconclusive ? `
       <div class="inconclusive-box" style="margin-top: 20px;">
         <h3 style="color: #2563eb; font-weight: 700;">Inconclusive Diagnosis</h3>
-        <p style="color: #4b5563;">${analysis.explanation || 'The model could not identify the condition with complete certainty.'}</p>
+        <p style="color: #4b5563;">${esc(analysis.explanation || 'The model could not identify the condition with complete certainty.')}</p>
         <div class="inconclusive-tips">
           <p><strong>Recommended next steps:</strong></p>
           <ul>
@@ -244,41 +260,47 @@ function renderInPageResults(data, originalFile) {
           <span>Overview & Symptoms</span>
         </h4>
         <p style="font-size: 0.92rem; color: #40564B; line-height: 1.6; margin-bottom: 12px;">
-          ${analysis.explanation || 'No detailed overview provided.'}
+          ${esc(analysis.explanation || 'No detailed overview provided.')}
         </p>
-        ${analysis.symptoms_observed && analysis.symptoms_observed.length > 0 ? `
+        ${symptomsList.length > 0 ? `
           <p style="font-size: 0.85rem; font-weight: 700; color: #123D2A; margin-bottom: 6px;">Observed Symptoms:</p>
           <ul>
-            ${analysis.symptoms_observed.map(sym => `<li>${sym}</li>`).join('')}
+            ${symptomsList.map(sym => `<li>${esc(sym)}</li>`).join('')}
           </ul>
         ` : ''}
-        ${analysis.possible_causes && analysis.possible_causes.length > 0 ? `
+        ${causesList.length > 0 ? `
           <p style="font-size: 0.85rem; font-weight: 700; color: #123D2A; margin-top: 10px; margin-bottom: 6px;">Probable Causes:</p>
           <ul>
-            ${analysis.possible_causes.map(c => `<li>${c}</li>`).join('')}
+            ${causesList.map(c => `<li>${esc(c)}</li>`).join('')}
           </ul>
         ` : ''}
       </div>
 
-      <!-- 2. Treatment Options -->
+      <!-- 2. Recommended Actions & Treatment Options -->
       <div class="result-detail-box">
         <h4>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          <span>Treatment Suggestions</span>
+          <span>Treatment & Recommended Actions</span>
         </h4>
+        ${recommendedActions.length > 0 ? `
+          <p style="font-size: 0.85rem; font-weight: 700; color: #168345; margin-bottom: 6px;">Recommended Next Steps:</p>
+          <ul style="margin-bottom: 12px;">
+            ${recommendedActions.map(item => `<li>${esc(item)}</li>`).join('')}
+          </ul>
+        ` : ''}
         ${organicList.length > 0 ? `
           <p style="font-size: 0.85rem; font-weight: 700; color: #168345; margin-bottom: 6px;">Organic / Cultural Control:</p>
           <ul style="margin-bottom: 12px;">
-            ${organicList.map(item => `<li>${item}</li>`).join('')}
+            ${organicList.map(item => `<li>${esc(item)}</li>`).join('')}
           </ul>
         ` : ''}
         ${chemicalList.length > 0 ? `
           <p style="font-size: 0.85rem; font-weight: 700; color: #b45309; margin-bottom: 6px;">Chemical / Protective Treatments:</p>
           <ul>
-            ${chemicalList.map(item => `<li>${item}</li>`).join('')}
+            ${chemicalList.map(item => `<li>${esc(item)}</li>`).join('')}
           </ul>
         ` : ''}
-        ${!organicList.length && !chemicalList.length ? `
+        ${!recommendedActions.length && !organicList.length && !chemicalList.length ? `
           <p style="font-size: 0.92rem; color: #526273;">No special chemical treatments required. Maintain regular watering, balanced soil nutrition, and good air circulation.</p>
         ` : ''}
       </div>
@@ -291,15 +313,23 @@ function renderInPageResults(data, originalFile) {
         </h4>
         ${preventionList.length > 0 ? `
           <ul style="margin-bottom: 12px;">
-            ${preventionList.map(p => `<li>${p}</li>`).join('')}
+            ${preventionList.map(p => `<li>${esc(p)}</li>`).join('')}
           </ul>
         ` : `
           <p style="font-size: 0.92rem; color: #526273; margin-bottom: 12px;">Practice crop rotation, clean gardening tools between uses, and avoid overhead sprinkler watering.</p>
         `}
+        ${analysis.professional_help_needed ? `
+          <div style="background: #FFF9E8; border-left: 3px solid #f59e0b; padding: 10px 14px; border-radius: 0 8px 8px 0; margin-top: 10px;">
+            <p style="font-size: 0.84rem; color: #92400e; margin: 0;"><strong>Expert Consultation Recommended:</strong> Given the observed symptoms, consult your local agricultural extension officer or certified agronomist for an in-person assessment.</p>
+          </div>
+        ` : ''}
         ${analysis.expert_consultation ? `
           <div style="background: #FFF9E8; border-left: 3px solid #f59e0b; padding: 10px 14px; border-radius: 0 8px 8px 0; margin-top: 10px;">
-            <p style="font-size: 0.84rem; color: #92400e; margin: 0;"><strong>Expert Recommendation:</strong> ${analysis.expert_consultation}</p>
+            <p style="font-size: 0.84rem; color: #92400e; margin: 0;"><strong>Expert Recommendation:</strong> ${esc(analysis.expert_consultation)}</p>
           </div>
+        ` : ''}
+        ${analysis.limitations ? `
+          <p style="font-size: 0.8rem; color: #6b7280; margin-top: 10px; font-style: italic;">* ${esc(analysis.limitations)}</p>
         ` : ''}
       </div>
     </div>

@@ -171,7 +171,10 @@ async function loadReports() {
       const tr = document.createElement('tr');
 
       const tdDate = document.createElement('td');
-      tdDate.textContent = new Date(report.created_at).toLocaleDateString();
+      const rawDate = report.created_at || '';
+      const isoDate = rawDate && !rawDate.includes('T') ? rawDate.replace(' ', 'T') + 'Z' : rawDate;
+      const parsedDate = isoDate ? new Date(isoDate) : null;
+      tdDate.textContent = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleDateString() : '—';
 
       const tdPlant = document.createElement('td');
       tdPlant.textContent = report.analysis.plant_name || 'Unknown';

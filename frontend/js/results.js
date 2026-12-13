@@ -40,6 +40,10 @@ function showNoResults(container) {
 }
 
 function renderResults(data, container) {
+  const esc = typeof escapeHtml === 'function'
+    ? escapeHtml
+    : (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   const analysis = data.analysis || {};
   const imageFilename = data.image_filename;
   const imageUrl = imageFilename ? api.imageUrl(imageFilename) : '';
@@ -47,7 +51,7 @@ function renderResults(data, container) {
   const isPlant = analysis.is_plant_image !== false;
   const isHealthy = (analysis.health_status || '').toLowerCase().includes('healthy');
   const isInconclusive = (analysis.health_status || '').toLowerCase().includes('inconclusive');
-  const confidence = Math.round((analysis.confidence || 0) * 100);
+  const confidence = Math.max(0, Math.min(100, Math.round((analysis.confidence || 0) * 100)));
 
   // Confidence CSS class
   let confClass = 'confidence-medium';
@@ -71,7 +75,7 @@ function renderResults(data, container) {
           <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
         </svg>
         <h3 style="color: var(--danger);">Not Recognized as a Plant</h3>
-        <p>${analysis.explanation || 'The uploaded photograph does not appear to show a plant, crop, or leaf clearly.'}</p>
+        <p>${esc(analysis.explanation || 'The uploaded photograph does not appear to show a plant, crop, or leaf clearly.')}</p>
         <div class="inconclusive-tips">
           <p><strong>Tips for accurate detection:</strong></p>
           <ul>
@@ -93,15 +97,15 @@ function renderResults(data, container) {
   html += `
     <div class="card" style="padding: var(--space-8); margin-bottom: var(--space-8);">
       <div class="result-header">
-        ${imageUrl ? `<img src="${imageUrl}" alt="${analysis.plant_name || 'Plant image'}" class="result-image" onerror="this.style.display='none'">` : ''}
+        ${imageUrl ? `<img src="${esc(imageUrl)}" alt="${esc(analysis.plant_name || 'Plant image')}" class="result-image" onerror="this.style.display='none'">` : ''}
         <div class="result-summary" style="flex: 1;">
           <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
-            <span class="result-badge ${badgeClass}">${analysis.health_status || 'Assessment complete'}</span>
-            ${analysis.plant_part ? `<span class="result-badge badge-info">${analysis.plant_part}</span>` : ''}
+            <span class="result-badge ${badgeClass}">${esc(analysis.health_status || 'Assessment complete')}</span>
+            ${analysis.plant_part ? `<span class="result-badge badge-info">${esc(analysis.plant_part)}</span>` : ''}
           </div>
-          <h2 style="font-size: 1.75rem; margin-bottom: 0.25rem;">${analysis.disease_name || (isHealthy ? 'Healthy Plant' : 'Condition Assessment')}</h2>
+          <h2 style="font-size: 1.75rem; margin-bottom: 0.25rem;">${esc(analysis.disease_name || (isHealthy ? 'Healthy Plant' : 'Condition Assessment'))}</h2>
           <p style="color: var(--gray-600); font-weight: 500; font-size: 1.05rem; margin-bottom: 1rem;">
-            Plant Species: <strong>${analysis.plant_name || 'Unspecified Crop'}</strong>
+            Plant Species: <strong>${esc(analysis.plant_name || 'Unspecified Crop')}</strong>
           </p>
 
           <div>
@@ -112,7 +116,7 @@ function renderResults(data, container) {
             <div class="confidence-bar">
               <div class="confidence-fill ${confClass}" style="width: ${confidence}%"></div>
             </div>
-            ${analysis.confidence_explanation ? `<p style="font-size: 0.8rem; color: var(--gray-500); margin-top: 0.35rem; max-width: 480px;">${analysis.confidence_explanation}</p>` : ''}
+            ${analysis.confidence_explanation ? `<p style="font-size: 0.8rem; color: var(--gray-500); margin-top: 0.35rem; max-width: 480px;">${esc(analysis.confidence_explanation)}</p>` : ''}
           </div>
         </div>
       </div>
@@ -121,7 +125,7 @@ function renderResults(data, container) {
       ${isInconclusive ? `
         <div class="inconclusive-box" style="margin-bottom: 1.5rem;">
           <h3>Inconclusive Assessment</h3>
-          <p>${analysis.explanation || 'The model could not determine the condition with sufficient confidence.'}</p>
+          <p>${esc(analysis.explanation || 'The model could not determine the condition with sufficient confidence.')}</p>
           <div class="inconclusive-tips">
             <p><strong>Suggestions:</strong></p>
             <ul>
@@ -141,20 +145,20 @@ function renderResults(data, container) {
           Overview & Symptoms
         </h3>
         <p style="line-height: 1.7; color: var(--gray-700); font-size: 1rem; margin-bottom: 1rem;">
-          ${analysis.explanation || 'No detailed explanation provided.'}
+          ${esc(analysis.explanation || 'No detailed explanation provided.')}
         </p>
 
         ${analysis.symptoms_observed && analysis.symptoms_observed.length > 0 ? `
           <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--gray-800); margin-bottom: 0.5rem;">Visible Symptoms:</h4>
           <ul class="result-list" style="margin-bottom: 1.5rem;">
-            ${analysis.symptoms_observed.map(sym => `<li>${sym}</li>`).join('')}
+            ${analysis.symptoms_observed.map(sym => `<li>${esc(sym)}</li>`).join('')}
           </ul>
         ` : ''}
 
         ${analysis.possible_causes && analysis.possible_causes.length > 0 ? `
           <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--gray-800); margin-bottom: 0.5rem;">Possible Causes:</h4>
           <ul class="result-list" style="margin-bottom: 1.5rem;">
-            ${analysis.possible_causes.map(cause => `<li>${cause}</li>`).join('')}
+            ${analysis.possible_causes.map(cause => `<li>${esc(cause)}</li>`).join('')}
           </ul>
         ` : ''}
       </div>
@@ -169,7 +173,7 @@ function renderResults(data, container) {
             Recommended Next Steps & Cultural Practices
           </h3>
           <ul class="result-list">
-            ${analysis.recommended_actions.map(action => `<li>${action}</li>`).join('')}
+            ${analysis.recommended_actions.map(action => `<li>${esc(action)}</li>`).join('')}
           </ul>
         </div>
       ` : ''}
@@ -185,7 +189,7 @@ function renderResults(data, container) {
             Long-Term Prevention Tips
           </h3>
           <ul class="result-list">
-            ${analysis.prevention_tips.map(tip => `<li>${tip}</li>`).join('')}
+            ${analysis.prevention_tips.map(tip => `<li>${esc(tip)}</li>`).join('')}
           </ul>
         </div>
       ` : ''}
@@ -209,7 +213,7 @@ function renderResults(data, container) {
       <!-- Limitations -->
       ${analysis.limitations ? `
         <p style="font-size: 0.85rem; color: var(--gray-500); margin-top: var(--space-6); font-style: italic;">
-          * <strong>Technical Limitations:</strong> ${analysis.limitations}
+          * <strong>Technical Limitations:</strong> ${esc(analysis.limitations)}
         </p>
       ` : ''}
 
@@ -288,6 +292,8 @@ function renderResults(data, container) {
           language: sessionStorage.getItem('plantcare_language') || 'en',
           analysis: analysis,
         });
+        data.report_id = res.report_id;
+        sessionStorage.setItem('plantcare_result', JSON.stringify(data));
         showToast('Report saved to your dashboard!', 'success');
         saveBtn.textContent = 'Saved in Dashboard';
       } catch (err) {

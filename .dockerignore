@@ -1,0 +1,15 @@
+.git
+.gitignore
+README.md
+image.png
+**/venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.db
+**/*.db-wal
+**/*.db-shm
+backend/uploads
+backend/.env
+*.log

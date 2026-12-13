@@ -97,6 +97,13 @@ function t(key) {
   return (translations[currentLang] && translations[currentLang][key]) || translations.en[key] || key;
 }
 
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  const div = document.createElement('div');
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+
 function setLanguage(lang) {
   currentLang = lang;
   localStorage.setItem('plantcare_lang', lang);
@@ -108,7 +115,7 @@ function setLanguage(lang) {
     el.placeholder = t(el.dataset.i18nPlaceholder);
   });
   // Update lang toggle buttons
-  document.querySelectorAll('.lang-toggle button').forEach(btn => {
+  document.querySelectorAll('.lang-toggle button, .lang-pill').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.lang === lang);
   });
 }
